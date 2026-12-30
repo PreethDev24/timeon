@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TimeOn</title>
+  <link rel="icon" href="logo.png" />
+  <link rel="stylesheet" href="styles.css?v=11" />
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+  <header class="titlebar">
+    <div class="brand">
+      <img class="brand-mark" src="logo.png" alt="" />
+      <span class="brand-name">TimeOn</span>
+      <span class="brand-sub">screen hold</span>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="stage">
+      <div class="lamp-wrap" id="lamp-wrap">
+        <div class="lamp-halo"></div>
+        <div class="lamp" id="lamp"></div>
+        <div class="lamp-base"></div>
+      </div>
+      <p class="kicker" id="kicker">Waiting</p>
+      <h1 id="status-title">Choose an app</h1>
+      <p class="status-copy" id="status-copy">
+        Pick something you are using. While that app stays open, this screen will not time out.
+      </p>
+
+      <div class="watch-block">
+        <div class="watch-head">
+          <span>Watching</span>
+          <button class="text-btn" id="btn-pause">Pause holds</button>
+        </div>
+        <ul class="watch-list" id="watch-list"></ul>
+        <p class="empty-watch" id="empty-watch">No apps selected yet.</p>
+      </div>
+    </section>
+
+    <section class="catalog">
+      <div class="catalog-head">
+        <div>
+          <p class="kicker">On this PC</p>
+          <h2>Running apps</h2>
+        </div>
+      </div>
+      <div class="browse" id="btn-browse" role="button" tabindex="0">Browse for an app on disk</div>
+
+      <label class="search">
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="9" cy="9" r="5.5" />
+          <path d="M13.2 13.2 17 17" />
+        </svg>
+        <input id="search" type="search" placeholder="Search Chrome, Roblox, Cursor…" autocomplete="off" />
+      </label>
+
+      <div class="app-list" id="app-list"></div>
+    </section>
+  </main>
+
+  <script src="app.js?v=10"></script>
+</body>
+</html>
