@@ -55,13 +55,14 @@ jobs:
       - name: Smoke-launch Windows executable
         shell: pwsh
         run: |
+          $exeName = [System.IO.Path]::GetFileNameWithoutExtension("${{ matrix.exe }}")
           $proc = Start-Process -FilePath "dist\release\${{ matrix.exe }}" -PassThru
           Start-Sleep -Seconds 8
-          $running = Get-Process -Name TimeOn -ErrorAction SilentlyContinue
+          $running = Get-Process -Name $exeName -ErrorAction SilentlyContinue
           if (-not $running) {
             throw "${{ matrix.exe }} did not stay running"
           }
-          Stop-Process -Name TimeOn -Force
+          Stop-Process -Name $exeName -Force
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
