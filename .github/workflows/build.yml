@@ -11,29 +11,61 @@ permissions:
 
 jobs:
   windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python_arch: x64
+            artifact: TimeOn-windows
+            exe: TimeOn.exe
+            constraints: ""
+          - python_arch: x86
+            artifact: TimeOn-windows-x86
+            exe: TimeOn-x86.exe
+            constraints: constraints-win32.txt
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Build TimeOn.exe
-        shell: pwsh
-        run: ./scripts/build_windows.ps1
-      - name: Smoke-launch TimeOn.exe
+          architecture: ${{ matrix.python_arch }}
+      - name: Install 32-bit WebView2 Runtime
+        if: matrix.python_arch == 'x86'
         shell: pwsh
         run: |
-          $proc = Start-Process -FilePath "dist\release\TimeOn.exe" -PassThru
+          $key = "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+          $pv = (Get-ItemProperty $key -ErrorAction SilentlyContinue).pv
+          if ($pv) {
+            Write-Host "32-bit WebView2 Runtime already installed: $pv"
+            exit 0
+          }
+          winget install --id Microsoft.EdgeWebView2Runtime --architecture x86 --accept-package-agreements --accept-source-agreements --disable-interactivity
+          if ($LASTEXITCODE -ne 0) {
+            throw "WebView2 x86 install failed with exit code $LASTEXITCODE"
+          }
+      - name: Build Windows executable
+        shell: pwsh
+        run: |
+          if ("${{ matrix.constraints }}") {
+            ./scripts/build_windows.ps1 -ReleaseName "${{ matrix.exe }}" -Constraints "${{ matrix.constraints }}"
+          } else {
+            ./scripts/build_windows.ps1 -ReleaseName "${{ matrix.exe }}"
+          }
+      - name: Smoke-launch Windows executable
+        shell: pwsh
+        run: |
+          $proc = Start-Process -FilePath "dist\release\${{ matrix.exe }}" -PassThru
           Start-Sleep -Seconds 8
           $running = Get-Process -Name TimeOn -ErrorAction SilentlyContinue
           if (-not $running) {
-            throw "TimeOn.exe did not stay running"
+            throw "${{ matrix.exe }} did not stay running"
           }
           Stop-Process -Name TimeOn -Force
       - uses: actions/upload-artifact@v4
         with:
-          name: TimeOn-windows
-          path: dist/release/TimeOn.exe
+          name: ${{ matrix.artifact }}
+          path: dist/release/${{ matrix.exe }}
 
   macos:
     strategy:
@@ -88,5 +120,6 @@ jobs:
         with:
           files: |
             artifacts/TimeOn-windows/TimeOn.exe
+            artifacts/TimeOn-windows-x86/TimeOn-x86.exe
             artifacts/TimeOn-macos/TimeOn.dmg
             artifacts/TimeOn-macos-intel/TimeOn-intel.dmg

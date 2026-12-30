@@ -24,7 +24,8 @@ It is useful for videos, games, dashboards, downloads, presentations, long insta
 
 Get the latest builds from [GitHub Releases](https://github.com/PreethDev24/timeon/releases/latest):
 
-- **Windows:** download [TimeOn.exe](https://github.com/PreethDev24/timeon/releases/latest/download/TimeOn.exe) and open it
+- **Windows 64-bit:** download [TimeOn.exe](https://github.com/PreethDev24/timeon/releases/latest/download/TimeOn.exe) and open it
+- **Windows 32-bit:** download [TimeOn-x86.exe](https://github.com/PreethDev24/timeon/releases/latest/download/TimeOn-x86.exe) and open it
 - **Mac with Apple Silicon:** download [TimeOn.dmg](https://github.com/PreethDev24/timeon/releases/latest/download/TimeOn.dmg), open it, and drag TimeOn into Applications
 - **Mac with an Intel chip:** download [TimeOn-intel.dmg](https://github.com/PreethDev24/timeon/releases/latest/download/TimeOn-intel.dmg), open it, and drag TimeOn into Applications
 
@@ -96,7 +97,11 @@ Windows:
 ./scripts/build_windows.ps1
 ```
 
-The executable is written to `dist/release/TimeOn.exe`.
+A 64-bit Python build writes `dist/release/TimeOn.exe`. A 32-bit Python build can be packaged as `TimeOn-x86.exe`:
+
+```powershell
+./scripts/build_windows.ps1 -ReleaseName TimeOn-x86.exe -Constraints constraints-win32.txt
+```
 
 Mac:
 
@@ -120,8 +125,8 @@ Apple Silicon builds write `dist/release/TimeOn.dmg`. Intel Mac builds write `di
 **An app is missing from the list**
 : TimeOn shows programs with open windows. Use **Browse for an app on disk** for tray-only, menu-bar, or not-yet-started programs.
 
-**The Windows window is blank when running from source**
-: Install the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+**The Windows window is blank**
+: Install the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). 32-bit TimeOn needs the 32-bit WebView2 Runtime.
 
 ## Privacy
 
