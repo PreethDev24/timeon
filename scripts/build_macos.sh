@@ -17,5 +17,21 @@ mkdir -p dist/dmg dist/release
 cp -R dist/TimeOn.app dist/dmg/
 ln -s /Applications dist/dmg/Applications
 
-hdiutil create -volname "TimeOn" -srcfolder dist/dmg -ov -format UDZO "dist/release/${DMG_NAME}"
+hdiutil detach "/Volumes/TimeOn" -force >/dev/null 2>&1 || true
+
+created=0
+for attempt in 1 2 3 4 5; do
+  if hdiutil create -volname "TimeOn" -srcfolder dist/dmg -ov -format UDZO "dist/release/${DMG_NAME}"; then
+    created=1
+    break
+  fi
+  echo "hdiutil create failed on attempt ${attempt}, retrying..."
+  sleep 3
+done
+
+if [[ "$created" -ne 1 ]]; then
+  echo "Could not create dist/release/${DMG_NAME}"
+  exit 1
+fi
+
 echo "Built dist/release/${DMG_NAME} for ${ARCH}"
