@@ -5,20 +5,27 @@
 <h1 align="center">TimeOn</h1>
 
 <p align="center">
-  Keep your Windows screen awake while the apps you care about are open.
+  Keep your screen awake while the apps you care about are open.
 </p>
 
 <p align="center">
   <a href="https://github.com/PreethDev24/timeon/blob/main/LICENSE">MIT License</a>
   ·
-  Windows 10/11
-  ·
-  Python 3.10+
+  Windows and macOS
 </p>
 
-TimeOn is a small desktop app for Windows. Pick one or more programs, and TimeOn blocks display timeout for as long as any of those programs is running. When they close, your normal sleep and screen-timeout settings take over again.
+TimeOn is a desktop app for Windows and Mac. Pick one or more programs, and TimeOn blocks display timeout for as long as any of those programs is running. When they close, your normal sleep and screen-timeout settings take over again.
 
 It is useful for videos, games, dashboards, downloads, presentations, long installs, and anything else that should not go dark just because you stepped away from the mouse.
+
+## Download
+
+Get the latest builds from [GitHub Releases](https://github.com/PreethDev24/timeon/releases):
+
+- **Windows:** download `TimeOn.exe` and open it
+- **Mac:** download `TimeOn.dmg`, open it, and drag TimeOn into Applications
+
+No Python install is required for the packaged apps.
 
 ## Features
 
@@ -27,38 +34,9 @@ It is useful for videos, games, dashboards, downloads, presentations, long insta
 - Holds the display awake only while a watched app is running
 - Remembers your selected apps between launches
 - Can pause holds without forgetting the watch list
-- Lives in the system tray if you close the window while watching
-- Lets you browse for an `.exe` that is not open yet
+- Lives in the system tray or menu bar if you close the window while watching
+- Lets you browse for an app that is not open yet
 - Runs locally. No account, no telemetry, no cloud service
-
-## Requirements
-
-- Windows 10 or Windows 11
-- [Python 3.10 or newer](https://www.python.org/downloads/)
-- Microsoft Edge WebView2 Runtime, which is already included on most Windows 10/11 PCs
-
-During Python setup, enable **Add python.exe to PATH**.
-
-## Install
-
-1. Download or clone this repository.
-2. Double-click `install.bat`.
-
-Or install the dependencies yourself:
-
-```bat
-python -m pip install -r requirements.txt
-```
-
-## Run
-
-Double-click `Start TimeOn.bat`.
-
-You can also launch it from a terminal in the project folder:
-
-```bat
-python app.py
-```
 
 ## How to use it
 
@@ -72,44 +50,91 @@ Other controls:
 - **Search** filters the running-app list.
 - **Browse for an app on disk** adds a program that is not open yet. TimeOn starts holding as soon as that program launches.
 - **Pause holds** keeps your watch list but temporarily allows normal timeout.
-- Closing the window while apps are being watched hides TimeOn to the tray. Use the tray icon to open it again or quit.
+- Closing the window while apps are being watched hides TimeOn to the tray or menu bar. Use the TimeOn icon to open it again or quit.
 
-Selected apps are saved in `%APPDATA%\TimeOn\state.json`.
+Saved watch lists:
+
+- Windows: `%APPDATA%\TimeOn\state.json`
+- Mac: `~/Library/Application Support/TimeOn/state.json`
+
+## Run from source
+
+If you want to run the Python source instead of a packaged build:
+
+1. Install [Python 3.10 or newer](https://www.python.org/downloads/).
+2. Install dependencies:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+3. Start the app:
+
+```bash
+python app.py
+```
+
+Windows source builds also need the Microsoft Edge WebView2 Runtime, which is already included on most Windows 10/11 PCs.
 
 ## How it works
 
-TimeOn watches Windows processes for the executables you selected. If watching is enabled and at least one of those processes is running, it asks Windows to keep the display and system awake with `SetThreadExecutionState`. When none of the watched apps are running, or holds are paused, TimeOn releases that request.
+TimeOn watches the programs you selected. If watching is enabled and at least one of those programs is running, it asks the operating system to keep the display awake.
 
-This does not change your Windows power plan. It only holds the screen while the chosen apps are open.
+- Windows uses `SetThreadExecutionState`
+- Mac uses the built-in `caffeinate` tool
+
+When none of the watched apps are running, or holds are paused, TimeOn releases that request. It does not change your system power plan.
+
+## Build the apps yourself
+
+Windows:
+
+```powershell
+./scripts/build_windows.ps1
+```
+
+The executable is written to `dist/release/TimeOn.exe`.
+
+Mac:
+
+```bash
+bash scripts/build_macos.sh
+```
+
+The disk image is written to `dist/release/TimeOn.dmg`.
 
 ## Troubleshooting
 
-**TimeOn does not start**
-: Run `install.bat` again and confirm `python --version` works in a new terminal.
+**Windows says the app is unrecognized**
+: Packaged builds may show a SmartScreen prompt until the file builds a reputation. Choose **More info** and then **Run anyway** if you downloaded TimeOn from this repository.
 
-**The window is blank**
-: Install the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+**Mac says the app cannot be opened**
+: Right-click TimeOn and choose **Open**, or allow it in **System Settings → Privacy & Security**.
 
 **The screen still times out**
-: Confirm the watched app is actually running, not just recently used. Some launchers close after they start a game; watch the game executable instead.
+: Confirm the watched app is actually running. Some launchers close after they start a game; watch the game itself instead.
 
 **An app is missing from the list**
-: TimeOn shows programs with open windows. Use **Browse for an app on disk** for tray-only or not-yet-started programs.
+: TimeOn shows programs with open windows. Use **Browse for an app on disk** for tray-only, menu-bar, or not-yet-started programs.
+
+**The Windows window is blank when running from source**
+: Install the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
 
 ## Privacy
 
-TimeOn does not collect analytics or send data anywhere. The watch list stays on your PC.
+TimeOn does not collect analytics or send data anywhere. The watch list stays on your computer.
 
 ## Project layout
 
 ```text
 TimeOn/
-  app.py              Desktop window and tray
-  watcher.py          App detection and keep-awake logic
-  ui/                 Interface files
-  assets/             Logo and Windows icon
-  install.bat         Install Python dependencies
-  Start TimeOn.bat    Launch the app
+  app.py                 Desktop window and tray
+  watcher.py             Shared watch and keep-awake engine
+  platform_win.py        Windows app detection and power hold
+  platform_mac.py        macOS app detection and power hold
+  ui/                    Interface files
+  assets/                Logo and app icons
+  scripts/               Windows and Mac build scripts
 ```
 
 ## License

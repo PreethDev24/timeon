@@ -2,19 +2,15 @@
 
 from __future__ import annotations
 
-import os
 import sys
 import threading
 from pathlib import Path
 
-import webview
 import pystray
+import webview
 
-from watcher import TimeOnEngine, make_tray_image
-
-ROOT = Path(__file__).resolve().parent
-UI = ROOT / "ui" / "index.html"
-ICON = ROOT / "assets" / "timeon.ico"
+from paths import MAC_ICON, UI_INDEX, WINDOWS_ICON
+from watcher import FILE_DIALOG_TYPES, TimeOnEngine, make_tray_image
 
 
 class Api:
@@ -42,11 +38,14 @@ class Api:
     def browse_app(self) -> dict:
         if not self._window:
             return self._engine.snapshot()
-        result = self._window.create_file_dialog(
-            webview.FileDialog.OPEN,
-            allow_multiple=False,
-            file_types=("Applications (*.exe)",),
-        )
+        if sys.platform == "darwin":
+            result = self._window.create_file_dialog(webview.FileDialog.FOLDER)
+        else:
+            result = self._window.create_file_dialog(
+                webview.FileDialog.OPEN,
+                allow_multiple=False,
+                file_types=FILE_DIALOG_TYPES,
+            )
         if result:
             self._engine.add_watch(result[0])
         return self._engine.snapshot()
@@ -119,13 +118,20 @@ def start_tray(api: Api) -> None:
     icon.run()
 
 
+def _window_icon() -> str | None:
+    if sys.platform == "darwin" and MAC_ICON.exists():
+        return str(MAC_ICON)
+    if WINDOWS_ICON.exists():
+        return str(WINDOWS_ICON)
+    return None
+
+
 def main() -> None:
-    os.chdir(ROOT)
     engine = TimeOnEngine()
     api = Api(engine)
     window = webview.create_window(
         "TimeOn",
-        UI.as_uri(),
+        UI_INDEX.as_uri(),
         js_api=api,
         width=1040,
         height=740,
@@ -139,7 +145,9 @@ def main() -> None:
 
     tray_thread = threading.Thread(target=start_tray, args=(api,), name="TimeOnTray", daemon=True)
     tray_thread.start()
-    webview.start(gui="edgechromium", icon=str(ICON) if ICON.exists() else None)
+
+    gui = "edgechromium" if sys.platform == "win32" else None
+    webview.start(gui=gui, icon=_window_icon())
     api._quitting = True
     engine.shutdown()
     if api._tray:
