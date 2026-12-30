@@ -3,6 +3,8 @@
 import sys
 from pathlib import Path
 
+from version import VERSION
+
 block_cipher = None
 root = Path(SPECPATH)
 icon = str(root / "assets" / ("timeon.icns" if sys.platform == "darwin" else "timeon.ico"))
@@ -10,10 +12,13 @@ icon = str(root / "assets" / ("timeon.icns" if sys.platform == "darwin" else "ti
 hiddenimports = [
     "paths",
     "watcher",
+    "updater",
+    "version",
     "webview",
     "pystray",
     "PIL",
     "psutil",
+    "certifi",
 ]
 if sys.platform == "win32":
     hiddenimports.append("platform_win")
@@ -90,6 +95,8 @@ if sys.platform == "darwin":
         info_plist={
             "CFBundleName": "TimeOn",
             "CFBundleDisplayName": "TimeOn",
+            "CFBundleShortVersionString": VERSION,
+            "CFBundleVersion": VERSION,
             "NSHighResolutionCapable": True,
             "LSMinimumSystemVersion": "11.0",
         },

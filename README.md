@@ -35,12 +35,19 @@ No Python install is required for the packaged apps.
 
 - Lists the apps that currently have windows open
 - Lets you watch one app or several at once
-- Holds the display awake only while a watched app is running
+- Hold now keeps the computer awake without picking an app
+- Timer holds for 15 minutes, 30 minutes, 1 hour, or 2 hours
+- Power options: keep the screen on, prevent sleep, or both
+- Per-app rules: hold while an app is open, or only while it is in front
+- Presets save and restore a watch list
+- Battery cutoff can release holds when unplugged battery drops to a chosen percent
+- Dark and light themes
+- Checks GitHub Releases for updates
 - Remembers your selected apps between launches
 - Can pause holds without forgetting the watch list
 - Lives in the system tray or menu bar if you close the window while watching
 - Lets you browse for an app that is not open yet
-- Runs locally. No account, no telemetry, no cloud service
+- Runs locally. No account and no telemetry. Update checks contact GitHub only when enabled
 
 ## How to use it
 
@@ -51,10 +58,15 @@ No Python install is required for the packaged apps.
 
 Other controls:
 
+- **Hold now** keeps the screen awake until you turn it off.
+- **Timer** holds for a set length of time, even if no watched app is open.
+- **While open / While in front** on a watched app chooses whether the app only needs to be running, or must be the foreground window.
+- **Save preset** stores the current watch list so you can restore it later.
+- **Settings** changes theme, power option, battery cutoff, and update checks.
 - **Search** filters the running-app list.
 - **Browse for an app on disk** adds a program that is not open yet. TimeOn starts holding as soon as that program launches.
 - **Pause holds** keeps your watch list but temporarily allows normal timeout.
-- Closing the window while apps are being watched hides TimeOn to the tray or menu bar. Use the TimeOn icon to open it again or quit.
+- Closing the window while a hold is active hides TimeOn to the tray or menu bar. Use the TimeOn icon to open it again or quit.
 
 Saved watch lists:
 
@@ -82,12 +94,14 @@ Windows source builds also need the Microsoft Edge WebView2 Runtime, which is al
 
 ## How it works
 
-TimeOn watches the programs you selected. If watching is enabled and at least one of those programs is running, it asks the operating system to keep the display awake.
+TimeOn holds the computer awake when watching is enabled and any of these is true: Hold now is on, a timer is running, or a watched app matches its rule.
 
 - Windows uses `SetThreadExecutionState`
 - Mac uses the built-in `caffeinate` tool
 
-When none of the watched apps are running, or holds are paused, TimeOn releases that request. It does not change your system power plan.
+Power options choose whether TimeOn keeps the display on, prevents sleep, or does both. Battery cutoff releases the hold when the computer is on battery at or below the chosen percent. When no hold is active, or holds are paused, TimeOn releases the request. It does not change your system power plan.
+
+If update checks are on, TimeOn asks GitHub for the latest release. Packaged Windows builds can download that release and restart. Mac builds download the matching disk image.
 
 ## Build the apps yourself
 
@@ -130,7 +144,7 @@ Apple Silicon builds write `dist/release/TimeOn.dmg`. Intel Mac builds write `di
 
 ## Privacy
 
-TimeOn does not collect analytics or send data anywhere. The watch list stays on your computer.
+TimeOn does not collect analytics. The watch list stays on your computer. The only network request is an optional GitHub Releases check for updates.
 
 ## Project layout
 
@@ -138,6 +152,8 @@ TimeOn does not collect analytics or send data anywhere. The watch list stays on
 TimeOn/
   app.py                 Desktop window and tray
   watcher.py             Shared watch and keep-awake engine
+  updater.py             GitHub Releases update check
+  version.py             App version
   platform_win.py        Windows app detection and power hold
   platform_mac.py        macOS app detection and power hold
   ui/                    Interface files

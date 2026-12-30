@@ -205,11 +205,61 @@ def running_paths(paths: list[str]) -> set[str]:
     return open_keys
 
 
+def battery_status() -> dict:
+    try:
+        output = subprocess.check_output(["pmset", "-g", "batt"], text=True, timeout=3)
+    except (OSError, subprocess.SubprocessError):
+        return {"onBattery": False, "percent": None}
+    on_battery = "Battery Power" in output
+    percent = None
+    for token in output.replace(";", " ").split():
+        if token.endswith("%"):
+            digits = token[:-1]
+            if digits.isdigit():
+                percent = int(digits)
+                break
+    return {"onBattery": on_battery, "percent": percent}
+
+
+def foreground_path() -> str:
+    try:
+        from AppKit import NSWorkspace
+    except ImportError:
+        return ""
+    try:
+        app = NSWorkspace.sharedWorkspace().frontmostApplication()
+        if app is None:
+            return ""
+        return _bundle_path_for_app(app) or ""
+    except Exception:
+        return ""
+
+
+def path_matches_foreground(watched: str, foreground: str) -> bool:
+    if not watched or not foreground:
+        return False
+    watched_path = canonicalize_watch_path(watched)
+    foreground_path_value = canonicalize_watch_path(foreground)
+    if normalize_path(watched_path) == normalize_path(foreground_path_value):
+        return True
+    return Path(watched_path).name.lower() == Path(foreground_path_value).name.lower()
+
+
+def _caffeinate_args(mode: str) -> list[str]:
+    if mode == "display":
+        return ["caffeinate", "-d"]
+    if mode == "sleep":
+        return ["caffeinate", "-ims"]
+    return ["caffeinate", "-dims"]
+
+
 class PowerGuard:
     """Uses the built-in macOS caffeinate tool to keep the display awake."""
 
     def __init__(self) -> None:
         self._want = False
+        self._mode = "both"
+        self._running_mode = ""
         self._proc: subprocess.Popen | None = None
         self._lock = threading.Lock()
         self._event = threading.Event()
@@ -217,10 +267,12 @@ class PowerGuard:
         self._thread = threading.Thread(target=self._loop, name="TimeOnPower", daemon=True)
         self._thread.start()
 
-    def set_awake(self, awake: bool) -> None:
+    def set_awake(self, awake: bool, mode: str = "both") -> None:
+        mode = mode if mode in {"display", "sleep", "both"} else "both"
         with self._lock:
-            changed = self._want != awake
+            changed = self._want != awake or self._mode != mode
             self._want = awake
+            self._mode = mode
         if changed:
             self._event.set()
 
@@ -229,23 +281,35 @@ class PowerGuard:
         self.set_awake(False)
         self._event.set()
 
+    def _stop_proc(self) -> None:
+        if self._proc is None:
+            return
+        self._proc.terminate()
+        try:
+            self._proc.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            self._proc.kill()
+        self._proc = None
+        self._running_mode = ""
+
     def _loop(self) -> None:
         while not self._stop.is_set():
             self._event.wait(timeout=20)
             self._event.clear()
             with self._lock:
                 want = self._want
+                mode = self._mode
+            alive = self._proc is not None and self._proc.poll() is None
+            if want and alive and self._running_mode == mode:
+                continue
             if want:
-                if self._proc is None or self._proc.poll() is not None:
-                    self._proc = subprocess.Popen(
-                        ["caffeinate", "-dims"],
-                        stdout=subprocess.DEVNULL,
-                        stderr=subprocess.DEVNULL,
-                    )
-            elif self._proc is not None:
-                self._proc.terminate()
-                try:
-                    self._proc.wait(timeout=2)
-                except subprocess.TimeoutExpired:
-                    self._proc.kill()
-                self._proc = None
+                self._stop_proc()
+                self._proc = subprocess.Popen(
+                    _caffeinate_args(mode),
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+                self._running_mode = mode
+            else:
+                self._stop_proc()
+

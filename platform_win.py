@@ -312,21 +312,64 @@ def running_paths(paths: list[str]) -> set[str]:
     return open_keys
 
 
+class SYSTEM_POWER_STATUS(ctypes.Structure):
+    _fields_ = [
+        ("ACLineStatus", wintypes.BYTE),
+        ("BatteryFlag", wintypes.BYTE),
+        ("BatteryLifePercent", wintypes.BYTE),
+        ("SystemStatusFlag", wintypes.BYTE),
+        ("BatteryLifeTime", wintypes.DWORD),
+        ("BatteryFullLifeTime", wintypes.DWORD),
+    ]
+
+
+def battery_status() -> dict:
+    status = SYSTEM_POWER_STATUS()
+    if not kernel32.GetSystemPowerStatus(ctypes.byref(status)):
+        return {"onBattery": False, "percent": None}
+    percent = None if status.BatteryLifePercent == 255 else int(status.BatteryLifePercent)
+    on_battery = status.ACLineStatus == 0
+    return {"onBattery": on_battery, "percent": percent}
+
+
+def foreground_path() -> str:
+    hwnd = user32.GetForegroundWindow()
+    if not hwnd:
+        return ""
+    pid = wintypes.DWORD()
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    try:
+        return psutil.Process(pid.value).exe() or ""
+    except (psutil.Error, OSError):
+        return ""
+
+
+def path_matches_foreground(watched: str, foreground: str) -> bool:
+    if not watched or not foreground:
+        return False
+    if normalize_path(watched) == normalize_path(foreground):
+        return True
+    return Path(watched).name.lower() == Path(foreground).name.lower()
+
+
 class PowerGuard:
     """Keeps SetThreadExecutionState calls on one dedicated thread."""
 
     def __init__(self) -> None:
         self._want = False
+        self._mode = "both"
         self._lock = threading.Lock()
         self._event = threading.Event()
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._loop, name="TimeOnPower", daemon=True)
         self._thread.start()
 
-    def set_awake(self, awake: bool) -> None:
+    def set_awake(self, awake: bool, mode: str = "both") -> None:
+        mode = mode if mode in {"display", "sleep", "both"} else "both"
         with self._lock:
-            changed = self._want != awake
+            changed = self._want != awake or self._mode != mode
             self._want = awake
+            self._mode = mode
         if changed:
             self._event.set()
 
@@ -335,16 +378,23 @@ class PowerGuard:
         self.set_awake(False)
         self._event.set()
 
+    def _flags(self, mode: str) -> int:
+        flags = ES_CONTINUOUS
+        if mode in {"sleep", "both"}:
+            flags |= ES_SYSTEM_REQUIRED
+        if mode in {"display", "both"}:
+            flags |= ES_DISPLAY_REQUIRED
+        return flags
+
     def _loop(self) -> None:
         while not self._stop.is_set():
             self._event.wait(timeout=25)
             self._event.clear()
             with self._lock:
                 want = self._want
+                mode = self._mode
             if want:
-                kernel32.SetThreadExecutionState(
-                    ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED
-                )
+                kernel32.SetThreadExecutionState(self._flags(mode))
             else:
                 kernel32.SetThreadExecutionState(ES_CONTINUOUS)
 

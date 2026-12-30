@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import sys
 import threading
+import time
 
 import pystray
 import webview
 
 from paths import MAC_ICON, UI_INDEX, WINDOWS_ICON
+from updater import apply_update, check_for_update, open_releases_page
+from version import VERSION
 from watcher import FILE_DIALOG_TYPES, TimeOnEngine, make_tray_image
 
 
@@ -32,6 +35,73 @@ class Api:
 
     def set_enabled(self, enabled: bool) -> dict:
         self._engine.set_enabled(bool(enabled))
+        return self._engine.snapshot()
+
+    def set_hold_now(self, hold_now: bool) -> dict:
+        self._engine.set_hold_now(bool(hold_now))
+        return self._engine.snapshot()
+
+    def set_timer(self, minutes: int) -> dict:
+        self._engine.set_timer(int(minutes or 0))
+        return self._engine.snapshot()
+
+    def set_power_mode(self, mode: str) -> dict:
+        self._engine.set_power_mode(str(mode))
+        return self._engine.snapshot()
+
+    def set_battery_cutoff(self, enabled: bool, percent: int | None = None) -> dict:
+        self._engine.set_battery_cutoff(bool(enabled), percent)
+        return self._engine.snapshot()
+
+    def set_theme(self, theme: str) -> dict:
+        self._engine.set_theme(str(theme))
+        return self._engine.snapshot()
+
+    def set_auto_update(self, enabled: bool) -> dict:
+        self._engine.set_auto_update(bool(enabled))
+        return self._engine.snapshot()
+
+    def set_app_rule(self, path: str, trigger: str) -> dict:
+        self._engine.set_app_rule(path, str(trigger))
+        return self._engine.snapshot()
+
+    def save_preset(self, name: str) -> dict:
+        self._engine.save_preset(str(name))
+        return self._engine.snapshot()
+
+    def apply_preset(self, preset_id: str) -> dict:
+        self._engine.apply_preset(str(preset_id))
+        return self._engine.snapshot()
+
+    def delete_preset(self, preset_id: str) -> dict:
+        self._engine.delete_preset(str(preset_id))
+        return self._engine.snapshot()
+
+    def check_update(self) -> dict:
+        self._engine.set_update_status({"checking": True, "message": ""})
+        result = check_for_update()
+        result["checking"] = False
+        if result.get("error"):
+            result["message"] = "Could not check for updates."
+        elif result.get("available"):
+            result["message"] = f"TimeOn {result['latest']} is available."
+        else:
+            result["message"] = "TimeOn is up to date."
+        self._engine.set_update_status(result)
+        return self._engine.snapshot()
+
+    def install_update(self) -> dict:
+        status = self._engine.update_status()
+        url = status.get("url") or ""
+        if not status.get("available"):
+            return self.check_update()
+        result = apply_update(url)
+        status["message"] = result.get("message") or ""
+        self._engine.set_update_status(status)
+        return self._engine.snapshot()
+
+    def open_releases(self) -> dict:
+        open_releases_page()
         return self._engine.snapshot()
 
     def browse_app(self) -> dict:
@@ -83,7 +153,9 @@ class Api:
 
     def _should_keep_running(self) -> bool:
         snap = self._engine.snapshot()
-        return bool(snap["watching"]) and not self._quitting
+        if self._quitting or not snap.get("enabled"):
+            return False
+        return bool(snap["watching"] or snap.get("holdNow") or snap.get("timerActive"))
 
     def on_closing(self) -> bool:
         if self._quitting:
@@ -118,11 +190,21 @@ def create_tray(api: Api) -> pystray.Icon:
     def on_show(icon, _item):
         api.show_window()
 
+    def on_hold(icon, _item):
+        snap = api.snapshot()
+        api.set_hold_now(not snap.get("holdNow"))
+
+    def on_pause(icon, _item):
+        snap = api.snapshot()
+        api.set_enabled(not snap.get("enabled"))
+
     def on_quit(icon, _item):
         api.quit_app()
 
     menu = pystray.Menu(
         pystray.MenuItem("Open TimeOn", on_show, default=True),
+        pystray.MenuItem("Hold now", on_hold),
+        pystray.MenuItem("Pause or resume holds", on_pause),
         pystray.MenuItem("Quit", on_quit),
     )
     icon = pystray.Icon("TimeOn", make_tray_image(False), "TimeOn", menu)
@@ -146,24 +228,78 @@ def _window_icon() -> str | None:
     return None
 
 
+def _set_windows_app_id() -> None:
+    if sys.platform != "win32":
+        return
+    import ctypes
+
+    ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("PreethDev24.TimeOn")
+
+
+def _apply_windows_window_icon() -> None:
+    if sys.platform != "win32" or not WINDOWS_ICON.exists():
+        return
+    import ctypes
+
+    user32 = ctypes.windll.user32
+    image_icon = 1
+    lr_loadfromfile = 0x0010
+    wm_seticon = 0x0080
+    icon_small = 0
+    icon_big = 1
+    hwnd = user32.FindWindowW(None, "TimeOn")
+    if not hwnd:
+        return
+    path = str(WINDOWS_ICON)
+    small = user32.LoadImageW(None, path, image_icon, 16, 16, lr_loadfromfile)
+    big = user32.LoadImageW(None, path, image_icon, 32, 32, lr_loadfromfile)
+    if small:
+        user32.SendMessageW(hwnd, wm_seticon, icon_small, small)
+    if big:
+        user32.SendMessageW(hwnd, wm_seticon, icon_big, big)
+
+
+def _start_update_check(engine: TimeOnEngine) -> None:
+    def worker() -> None:
+        time.sleep(1.5)
+        snap = engine.snapshot()
+        if not snap.get("autoUpdate"):
+            return
+        engine.set_update_status({"checking": True})
+        result = check_for_update()
+        result["checking"] = False
+        if result.get("available"):
+            result["message"] = f"TimeOn {result['latest']} is available."
+        engine.set_update_status(result)
+
+    threading.Thread(target=worker, name="TimeOnUpdateCheck", daemon=True).start()
+
+
 def main() -> None:
+    _set_windows_app_id()
     engine = TimeOnEngine()
     api = Api(engine)
     window = webview.create_window(
         "TimeOn",
         UI_INDEX.as_uri(),
         js_api=api,
-        width=1040,
-        height=740,
-        min_size=(900, 640),
+        width=1180,
+        height=820,
+        min_size=(980, 700),
         frameless=False,
-        easy_drag=True,
+        easy_drag=False,
         background_color="#14110D",
     )
     api._window = window
     window.events.closing += api.on_closing
 
+    def on_shown() -> None:
+        _apply_windows_window_icon()
+
+    window.events.shown += on_shown
+
     tray = create_tray(api)
+    _start_update_check(engine)
     if sys.platform == "darwin":
         # Cocoa requires the GUI on the main thread, so the menu-bar icon is detached.
         tray.run_detached()
