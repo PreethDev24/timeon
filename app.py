@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import sys
 import threading
-from pathlib import Path
 
 import pystray
 import webview
@@ -39,7 +38,12 @@ class Api:
         if not self._window:
             return self._engine.snapshot()
         if sys.platform == "darwin":
-            result = self._window.create_file_dialog(webview.FileDialog.FOLDER)
+            result = self._window.create_file_dialog(
+                webview.FileDialog.OPEN,
+                directory="/Applications",
+                allow_multiple=False,
+                file_types=FILE_DIALOG_TYPES,
+            )
         else:
             result = self._window.create_file_dialog(
                 webview.FileDialog.OPEN,
@@ -72,7 +76,7 @@ class Api:
     def quit_app(self) -> None:
         self._quitting = True
         self._engine.shutdown()
-        if self._tray:
+        if self._tray and sys.platform != "darwin":
             self._tray.stop()
         if self._window:
             self._window.destroy()
@@ -88,12 +92,29 @@ class Api:
             self.hide_to_tray()
             return False
         self._engine.shutdown()
-        if self._tray:
+        if self._tray and sys.platform != "darwin":
             self._tray.stop()
         return True
 
 
-def start_tray(api: Api) -> None:
+def _apply_tray_state(icon: pystray.Icon, holding: bool) -> None:
+    icon.icon = make_tray_image(holding)
+    icon.title = "TimeOn — holding screen awake" if holding else "TimeOn"
+
+
+def _schedule_tray_update(icon: pystray.Icon, holding: bool) -> None:
+    if sys.platform == "darwin":
+        try:
+            from PyObjCTools import AppHelper
+
+            AppHelper.callAfter(_apply_tray_state, icon, holding)
+            return
+        except Exception:
+            pass
+    _apply_tray_state(icon, holding)
+
+
+def create_tray(api: Api) -> pystray.Icon:
     def on_show(icon, _item):
         api.show_window()
 
@@ -110,12 +131,11 @@ def start_tray(api: Api) -> None:
     def refresh_icon() -> None:
         while not api._quitting:
             holding = api.snapshot()["holding"]
-            icon.icon = make_tray_image(holding)
-            icon.title = "TimeOn — holding screen awake" if holding else "TimeOn"
+            _schedule_tray_update(icon, holding)
             threading.Event().wait(2)
 
     threading.Thread(target=refresh_icon, name="TimeOnTrayRefresh", daemon=True).start()
-    icon.run()
+    return icon
 
 
 def _window_icon() -> str | None:
@@ -143,11 +163,15 @@ def main() -> None:
     api._window = window
     window.events.closing += api.on_closing
 
-    tray_thread = threading.Thread(target=start_tray, args=(api,), name="TimeOnTray", daemon=True)
-    tray_thread.start()
+    tray = create_tray(api)
+    if sys.platform == "darwin":
+        # Cocoa requires the GUI on the main thread, so the menu-bar icon is detached.
+        tray.run_detached()
+        webview.start(icon=_window_icon())
+    else:
+        threading.Thread(target=tray.run, name="TimeOnTray", daemon=True).start()
+        webview.start(gui="edgechromium", icon=_window_icon())
 
-    gui = "edgechromium" if sys.platform == "win32" else None
-    webview.start(gui=gui, icon=_window_icon())
     api._quitting = True
     engine.shutdown()
     if api._tray:

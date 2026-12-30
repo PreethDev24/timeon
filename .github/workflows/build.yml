@@ -20,24 +20,60 @@ jobs:
       - name: Build TimeOn.exe
         shell: pwsh
         run: ./scripts/build_windows.ps1
+      - name: Smoke-launch TimeOn.exe
+        shell: pwsh
+        run: |
+          $proc = Start-Process -FilePath "dist\release\TimeOn.exe" -PassThru
+          Start-Sleep -Seconds 8
+          $running = Get-Process -Name TimeOn -ErrorAction SilentlyContinue
+          if (-not $running) {
+            throw "TimeOn.exe did not stay running"
+          }
+          Stop-Process -Name TimeOn -Force
       - uses: actions/upload-artifact@v4
         with:
           name: TimeOn-windows
           path: dist/release/TimeOn.exe
 
   macos:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            artifact: TimeOn-macos
+            dmg: TimeOn.dmg
+          - os: macos-15-intel
+            artifact: TimeOn-macos-intel
+            dmg: TimeOn-intel.dmg
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Build TimeOn.dmg
+      - name: Build Mac disk image
         run: bash scripts/build_macos.sh
+      - name: Smoke-launch TimeOn.app
+        run: |
+          open dist/TimeOn.app
+          for i in $(seq 1 12); do
+            if pgrep -x TimeOn >/dev/null; then
+              sleep 5
+              if pgrep -x TimeOn >/dev/null; then
+                osascript -e 'tell application "TimeOn" to quit' || true
+                pkill -x TimeOn || true
+                exit 0
+              fi
+            fi
+            sleep 1
+          done
+          echo "TimeOn.app did not stay running"
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
-          name: TimeOn-macos
-          path: dist/release/TimeOn.dmg
+          name: ${{ matrix.artifact }}
+          path: dist/release/${{ matrix.dmg }}
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -53,3 +89,4 @@ jobs:
           files: |
             artifacts/TimeOn-windows/TimeOn.exe
             artifacts/TimeOn-macos/TimeOn.dmg
+            artifacts/TimeOn-macos-intel/TimeOn-intel.dmg

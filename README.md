@@ -23,7 +23,8 @@ It is useful for videos, games, dashboards, downloads, presentations, long insta
 Get the latest builds from [GitHub Releases](https://github.com/PreethDev24/timeon/releases):
 
 - **Windows:** download `TimeOn.exe` and open it
-- **Mac:** download `TimeOn.dmg`, open it, and drag TimeOn into Applications
+- **Mac with Apple Silicon:** download `TimeOn.dmg`, open it, and drag TimeOn into Applications
+- **Mac with an Intel chip:** download `TimeOn-intel.dmg`, open it, and drag TimeOn into Applications
 
 No Python install is required for the packaged apps.
 
@@ -101,7 +102,7 @@ Mac:
 bash scripts/build_macos.sh
 ```
 
-The disk image is written to `dist/release/TimeOn.dmg`.
+Apple Silicon builds write `dist/release/TimeOn.dmg`. Intel Mac builds write `dist/release/TimeOn-intel.dmg`.
 
 ## Troubleshooting
 
@@ -109,7 +110,7 @@ The disk image is written to `dist/release/TimeOn.dmg`.
 : Packaged builds may show a SmartScreen prompt until the file builds a reputation. Choose **More info** and then **Run anyway** if you downloaded TimeOn from this repository.
 
 **Mac says the app cannot be opened**
-: Right-click TimeOn and choose **Open**, or allow it in **System Settings → Privacy & Security**.
+: Right-click TimeOn and choose **Open**, or allow it in **System Settings → Privacy & Security**. If the app still will not launch, confirm you downloaded the Apple Silicon or Intel disk image that matches this Mac.
 
 **The screen still times out**
 : Confirm the watched app is actually running. Some launchers close after they start a game; watch the game itself instead.

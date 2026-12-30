@@ -3,4 +3,6 @@ psutil>=5.9
 Pillow>=10.0
 pystray>=0.19
 pyobjc-framework-Cocoa>=10.0; sys_platform == "darwin"
+pyobjc-framework-WebKit>=10.0; sys_platform == "darwin"
+pyobjc-framework-Quartz>=10.0; sys_platform == "darwin"
 pyinstaller>=6.0

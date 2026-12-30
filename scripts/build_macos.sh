@@ -5,10 +5,17 @@ cd "$(dirname "$0")/.."
 python3 -m pip install -r requirements.txt
 python3 -m PyInstaller --noconfirm --clean TimeOn.spec
 
+ARCH="$(uname -m)"
+if [[ "$ARCH" == "arm64" ]]; then
+  DMG_NAME="TimeOn.dmg"
+else
+  DMG_NAME="TimeOn-intel.dmg"
+fi
+
 rm -rf dist/dmg dist/release
 mkdir -p dist/dmg dist/release
 cp -R dist/TimeOn.app dist/dmg/
 ln -s /Applications dist/dmg/Applications
 
-hdiutil create -volname "TimeOn" -srcfolder dist/dmg -ov -format UDZO dist/release/TimeOn.dmg
-echo "Built dist/release/TimeOn.dmg"
+hdiutil create -volname "TimeOn" -srcfolder dist/dmg -ov -format UDZO "dist/release/${DMG_NAME}"
+echo "Built dist/release/${DMG_NAME} for ${ARCH}"
