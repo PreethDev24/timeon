@@ -9,6 +9,8 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/PreethDev24/timeon/releases/latest">Download</a>
+  ·
   <a href="https://github.com/PreethDev24/timeon/blob/main/LICENSE">MIT License</a>
   ·
   Windows and macOS
@@ -20,11 +22,11 @@ It is useful for videos, games, dashboards, downloads, presentations, long insta
 
 ## Download
 
-Get the latest builds from [GitHub Releases](https://github.com/PreethDev24/timeon/releases):
+Get the latest builds from [GitHub Releases](https://github.com/PreethDev24/timeon/releases/latest):
 
-- **Windows:** download `TimeOn.exe` and open it
-- **Mac with Apple Silicon:** download `TimeOn.dmg`, open it, and drag TimeOn into Applications
-- **Mac with an Intel chip:** download `TimeOn-intel.dmg`, open it, and drag TimeOn into Applications
+- **Windows:** download [TimeOn.exe](https://github.com/PreethDev24/timeon/releases/latest/download/TimeOn.exe) and open it
+- **Mac with Apple Silicon:** download [TimeOn.dmg](https://github.com/PreethDev24/timeon/releases/latest/download/TimeOn.dmg), open it, and drag TimeOn into Applications
+- **Mac with an Intel chip:** download [TimeOn-intel.dmg](https://github.com/PreethDev24/timeon/releases/latest/download/TimeOn-intel.dmg), open it, and drag TimeOn into Applications
 
 No Python install is required for the packaged apps.
 
@@ -136,6 +138,7 @@ TimeOn/
   ui/                    Interface files
   assets/                Logo and app icons
   scripts/               Windows and Mac build scripts
+  TimeOn.spec            PyInstaller packaging
 ```
 
 ## License
